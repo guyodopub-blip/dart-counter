@@ -1,5 +1,5 @@
 /**
- * Oche — main application (SPA controller).
+ * OUT — main application (SPA controller).
  *
  * Architecture (no framework, no build step):
  *   - Hash router: #/ (setup), #/game, #/summary/<gameId>, #/players, #/stats[/<playerId>], #/history, #/settings
@@ -15,7 +15,8 @@ import { playerStats } from './stats.js';
 import { esc, fmt, toast, modal, confirmBox, sparkline, buzz } from './ui.js';
 import { t, setLang, getLang, LANGS, langInfo, locale, translateDom, DEFAULT_LANG } from './i18n.js';
 import { detect } from './celebrate.js';
-import { celebrate, isBlocking, playSound } from './fx.js';
+import { celebrate, isBlocking, playSound, prepareMedia } from './fx.js';
+import { TIER } from './celebrate.js';
 import { dartLabel, uid } from './games/common.js';
 import * as X01 from './games/x01.js';
 import * as Cricket from './games/cricket.js';
@@ -52,6 +53,7 @@ const settings = {
   langChosen: !!prefs.langChosen, // false until the user confirmed/changed the language once (drives the welcome card)
   fx: prefs.fx !== false,
   sound: prefs.sound !== false,
+  taunts: prefs.taunts !== false, // "zero point" and "OUT" mockery animations
 };
 setLang(settings.lang);
 
@@ -61,7 +63,7 @@ let installEvt = null;         // deferred "beforeinstallprompt" event (Chrome/E
 let wakeLock = null;
 
 const saveSetup = () => store.setPrefs({ setup });
-const saveSettings = () => store.setPrefs({ lang: settings.lang, langChosen: settings.langChosen, fx: settings.fx, sound: settings.sound });
+const saveSettings = () => store.setPrefs({ lang: settings.lang, langChosen: settings.langChosen, fx: settings.fx, sound: settings.sound, taunts: settings.taunts });
 const playerColor = (id, i = 0) => store.getPlayers().find((p) => p.id === id)?.color || ['#e63946', '#2a9d8f', '#f4a261', '#4cc9f0'][i % 4];
 const fxOpts = (anchor) => ({ t, anchor, animations: settings.fx, sound: settings.sound });
 
@@ -429,7 +431,8 @@ async function throwDart(n, m) {
   store.setCurrent(game);
   buzz();
 
-  const cel = detect(JSON.parse(snapshot), s, dart, ev);
+  let cel = detect(JSON.parse(snapshot), s, dart, ev);
+  if (cel?.tier === TIER.TAUNT && !settings.taunts) cel = null;
   if (ev.bust) {
     toast(t('toast.bust', { name: playerName }), 'bad');
     if (settings.sound) playSound('bust');
@@ -615,6 +618,8 @@ function renderSettings() {
       <h2>${t('settings.feedback')}</h2>
       <div class="field"><label>${t('settings.fx')}</label>${toggle('fx', settings.fx, t('settings.on'), t('settings.off'))}</div>
       <div class="field"><label>${t('settings.sound')}</label>${toggle('sound', settings.sound, t('settings.soundOn'), t('settings.soundOff'))}</div>
+      <div class="field"><label>${t('settings.taunts')}</label>${toggle('taunts', settings.taunts, t('settings.on'), t('settings.off'))}
+        <p class="hint">${t('settings.tauntsHint')}</p></div>
       ${reduced ? `<p class="hint">${t('settings.reduced')}</p>` : ''}
       <div class="field"><label>${t('settings.preview')}</label>
         <div class="actions">
@@ -623,6 +628,8 @@ function renderSettings() {
           <button class="btn small" data-action="preview" data-kind="max180">180</button>
           <button class="btn small" data-action="preview" data-kind="whiteHorse">White Horse</button>
           <button class="btn small" data-action="preview" data-kind="win">🏆</button>
+          <button class="btn small" data-action="preview" data-kind="zero">0 💀</button>
+          <button class="btn small" data-action="preview" data-kind="out">OUT 🌬️</button>
         </div>
       </div>
     </section>
@@ -679,6 +686,8 @@ const PREVIEWS = {
   max180: { kind: 'max180', tier: 3, value: 180 },
   whiteHorse: { kind: 'whiteHorse', tier: 3, value: 9 },
   win: { kind: 'win', tier: 4, detail: { kind: 'bigCheckout', tier: 3, value: 121 } },
+  zero: { kind: 'zero', tier: 0 },
+  out: { kind: 'out', tier: 0 },
 };
 
 // ---------------------------------------------------------------------------
@@ -795,7 +804,7 @@ document.addEventListener('click', async (e) => {
     case 'dart': await throwDart(Number(el.dataset.n), el.dataset.m ? Number(el.dataset.m) : mult); break;
     case 'undo': undo(); break;
     case 'game-menu': await gameMenu(); break;
-    case 'preview': await celebrate({ ...PREVIEWS[el.dataset.kind], name: store.getPlayers()[0]?.name || 'Oche' }, fxOpts(el)); break;
+    case 'preview': await celebrate({ ...PREVIEWS[el.dataset.kind], name: store.getPlayers()[0]?.name || 'OUT' }, fxOpts(el)); break;
     case 'rematch': rematch(id); break;
     case 'delete-game':
       if (await confirmBox(t('confirm.delGameT'), t('confirm.delGameB'), t('btn.delete'), true)) {
@@ -815,7 +824,7 @@ document.addEventListener('click', async (e) => {
       break;
     case 'export': {
       const blob = new Blob([store.exportAll()], { type: 'application/json' });
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `oche-backup-${new Date().toISOString().slice(0, 10)}.json` });
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `out-backup-${new Date().toISOString().slice(0, 10)}.json` });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       break;
     }
@@ -891,4 +900,5 @@ if ('serviceWorker' in navigator && window.isSecureContext && !isNative()) {
   navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Service worker registration failed', err));
 }
 
+prepareMedia(); // preload the optional media/fail.* files so the zero-point animation starts in sync
 render();

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Oche</string>
-    <string name="title_activity_main">Oche</string>
+    <string name="app_name">OUT</string>
+    <string name="title_activity_main">OUT</string>
     <string name="package_name">fr.oche.darts</string>
     <string name="custom_url_scheme">fr.oche.darts</string>
 </resources>

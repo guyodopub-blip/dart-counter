@@ -22,7 +22,7 @@ const BOARD = [C.red, C.green, C.cream, C.brass];
 
 /** Duration (ms) of each tier. */
 const DURATION = { 1: 1000, 2: 1600, 3: 2800, 4: 3600 };
-const HAPTICS = { 1: 15, 2: [30, 40, 30], 3: [60, 50, 60, 50, 140], 4: [100, 60, 100, 60, 320] };
+const HAPTICS = { 0: [40, 30, 90], 1: 15, 2: [30, 40, 30], 3: [60, 50, 60, 50, 140], 4: [100, 60, 100, 60, 320] };
 
 /**
  * Recipes per celebration kind. `burst` = sparks from the anchor, `confetti` = rain from the top,
@@ -131,7 +131,9 @@ function run() {
       p.x += p.vx; p.y += p.vy; p.life--;
       ctx.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
       ctx.fillStyle = p.c;
-      if (p.shape === 'rect') {
+      if (p.shape === 'streak') {
+        ctx.fillRect(p.x, p.y, p.len, p.s);
+      } else if (p.shape === 'rect') {
         p.r += p.vr;
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r);
         ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2 * Math.abs(Math.cos(p.r * 2)) + 1);
@@ -265,7 +267,127 @@ const SOUNDS = {
     [0.5, 1.0, 1.45, 1.9, 2.4].forEach((at) => noise(at, 0.12, { gain: 0.3, freq: 3000, type: 'highpass', attack: 0.002 }));
   },
   bust: () => { tone(220, 0, 0.25, { type: 'square', gain: 0.12, slideTo: 110, lowpass: 1200 }); },
+  /** Wind gust for "OUT": two band-passed noise layers sweeping up then down. */
+  wind: () => {
+    noise(0, 1.1, { gain: 0.7, freq: 250, sweepTo: 2400, q: 0.6, attack: 0.18 });
+    noise(0.12, 0.95, { gain: 0.4, freq: 1400, sweepTo: 350, q: 0.9, attack: 0.25 });
+    noise(0, 0.5, { gain: 0.25, freq: 120, type: 'lowpass', attack: 0.1 });
+  },
+  /** Fallback "fail" sound (sad trombone) when no media/fail.mp3 is provided. */
+  sad: () => {
+    [[392, 0, 0.32], [370, 0.34, 0.32], [349, 0.68, 0.32]].forEach(([f, at, d]) =>
+      tone(f, at, d, { type: 'sawtooth', gain: 0.18, lowpass: 1400, attack: 0.02 }));
+    const t0 = ac.currentTime + 1.02;
+    const o = ac.createOscillator(); const g = ac.createGain(); const lfo = ac.createOscillator(); const depth = ac.createGain();
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(330, t0); o.frequency.linearRampToValueAtTime(311, t0 + 1.2);
+    lfo.frequency.value = 6; depth.gain.value = 7; lfo.connect(depth).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.3);
+    o.connect(g).connect(f).connect(master);
+    o.start(t0); lfo.start(t0); o.stop(t0 + 1.35); lfo.stop(t0 + 1.35);
+  },
 };
+
+// ---------------------------------------------------------------------------
+// Custom "fail" media (zero-point turn), chosen at random
+// Drop your own files in public/media/, numbered without gaps:
+//   sounds: fail.mp3, fail1.mp3, fail2.mp3, …
+//   images: fail.png, fail1.png, fail2.png, … (.jpg, .jpeg, .webp, .gif also accepted)
+// A static site cannot list a folder, so the files are discovered by trying the names in order;
+// discovery stops after 2 missing numbers in a row (so starting at fail1 is fine, a big gap is not).
+// Sound and image are drawn independently, never the same file twice in a row when there are several.
+// Optional: without files a synthesised sound and an emoji are used. Local files only (offline + APK).
+// ---------------------------------------------------------------------------
+const MEDIA = { images: [], sounds: [], probed: false, current: null, lastImg: -1, lastSnd: -1 };
+const MAX_FAIL_MS = 4000;      // the image and the sound stop together after at most 4 s
+const MAX_MEDIA_INDEX = 50;    // fail … fail50
+const MAX_MISSES_IN_A_ROW = 2;
+const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+
+/** File base name for an index: 0 → "fail", 3 → "fail3". */
+export const failName = (i) => (i === 0 ? 'fail' : `fail${i}`);
+
+/** Random index in [0, n), avoiding `last` when there is a choice. */
+export function pickIndex(n, last = -1, rnd = Math.random) {
+  if (n <= 0) return -1;
+  if (n === 1) return 0;
+  if (last < 0 || last >= n) return Math.min(n - 1, Math.floor(rnd() * n));
+  const i = Math.floor(rnd() * (n - 1)); // uniform among the n-1 other files
+  return Math.min(n - 1, i >= last ? i + 1 : i);
+}
+
+const loadImage = (src) => new Promise((ok) => {
+  const im = new Image();
+  im.onload = () => ok(true);
+  im.onerror = () => ok(false);
+  im.src = src;
+});
+
+const loadAudio = (src) => new Promise((ok) => {
+  try {
+    const a = new Audio();
+    a.preload = 'auto';
+    const done = (v) => { a.onloadedmetadata = a.onerror = null; ok(v); };
+    a.onloadedmetadata = () => done(a);
+    a.onerror = () => done(null);
+    setTimeout(() => done(null), 8000);
+    a.src = src;
+    a.load();
+  } catch { ok(null); }
+});
+
+/** Walk fail, fail1, fail2… calling `found(i)` until MAX_MISSES_IN_A_ROW consecutive misses. */
+async function discover(found) {
+  let misses = 0;
+  for (let i = 0; i <= MAX_MEDIA_INDEX && misses < MAX_MISSES_IN_A_ROW; i++) {
+    misses = (await found(i)) ? 0 : misses + 1;
+  }
+}
+
+/** Discover and preload the optional media once (called at startup so playback starts in sync). */
+export function prepareMedia() {
+  if (MEDIA.probed) return;
+  MEDIA.probed = true;
+  discover(async (i) => {
+    for (const ext of IMG_EXT) {
+      const src = `/media/${failName(i)}.${ext}`;
+      if (await loadImage(src)) { MEDIA.images.push(src); return true; }
+    }
+    return false;
+  });
+  discover(async (i) => {
+    const a = await loadAudio(`/media/${failName(i)}.mp3`);
+    if (a) MEDIA.sounds.push(a);
+    return !!a;
+  });
+}
+
+/** Random image path (or null when none was provided). */
+function pickImage() {
+  const i = pickIndex(MEDIA.images.length, MEDIA.lastImg);
+  if (i < 0) return null;
+  MEDIA.lastImg = i;
+  return MEDIA.images[i];
+}
+
+function stopFailSound() {
+  try { if (MEDIA.current && !MEDIA.current.paused) MEDIA.current.pause(); } catch { /* ignore */ }
+  MEDIA.current = null;
+}
+
+/** Play a random fail sound; resolves with the visual duration (ms) once playback has actually started. */
+function playFailSound() {
+  const fallback = () => { playSound('sad'); return 2600; };
+  const i = pickIndex(MEDIA.sounds.length, MEDIA.lastSnd);
+  if (i < 0) return Promise.resolve(fallback());
+  MEDIA.lastSnd = i;
+  const a = MEDIA.sounds[i];
+  MEDIA.current = a;
+  try { a.currentTime = 0; } catch { /* ignore */ }
+  return a.play()
+    .then(() => Math.min(MAX_FAIL_MS, Math.max(1500, Number.isFinite(a.duration) ? a.duration * 1000 : 2600)))
+    .catch(fallback);
+}
 
 /** Play a named sound (silently ignored if WebAudio is unavailable). */
 export function playSound(name) {
@@ -286,8 +408,10 @@ export function playSound(name) {
  */
 export function celebrate(c, { t, anchor, animations = true, sound = true }) {
   ensureLayer();
+  stopFailSound();
   const recipe = RECIPES[c.kind] || {};
   const motion = animations && !reducedMotion();
+  if (c.tier === 0) return taunt(c, { t, animations, sound, motion });
   if (sound) playSound(recipe.sound);
   try { if (animations) navigator.vibrate?.(HAPTICS[c.tier]); } catch { /* ignore */ }
 
@@ -315,6 +439,54 @@ export function celebrate(c, { t, anchor, animations = true, sound = true }) {
   }
   banner(c.tier, title, sub, ms);
   return new Promise((res) => later(ms, res));
+}
+
+/**
+ * Taunts.
+ *  'zero': cursed image (media/fail.*) zooms in with a jitter, synchronised with media/fail.mp3:
+ *          the visual starts when the audio actually starts playing and both stop together (≤ 4 s).
+ *  'out' : fast wind gust — horizontal streaks across the screen, "OUT TU ES NULL" blown in and out (1.2 s).
+ * Never blocks input; the next dart interrupts it.
+ */
+function taunt(c, { t, animations, sound, motion }) {
+  try { if (animations) navigator.vibrate?.(HAPTICS[0]); } catch { /* ignore */ }
+  clearBanners();
+  if (c.kind === 'out') {
+    const title = t('fx.out');
+    live.textContent = title;
+    if (sound) playSound('wind');
+    if (!animations) return Promise.resolve();
+    const ms = 1200;
+    banner('out', title, '', ms);
+    if (motion) {
+      const colors = [C.cream, C.white, '#9fb3c8'];
+      for (let i = 0; i < 46; i++) {
+        const life = 30 + Math.random() * 25;
+        particles.push({ x: -200 - Math.random() * innerWidth * 0.6, y: Math.random() * innerHeight, vx: 22 + Math.random() * 22, vy: (Math.random() - 0.5) * 0.6,
+          g: 0, life, max: life, c: pick(colors), s: 1 + Math.random() * 2, len: 60 + Math.random() * 160, shape: 'streak' });
+      }
+      run();
+      later(120, shake);
+    }
+    return new Promise((res) => later(ms, res));
+  }
+
+  // 'zero'
+  const title = t('fx.zero');
+  const sub = t('fx.zero.sub', { name: c.name });
+  live.textContent = `${title} ${sub}`;
+  const show = (ms) => {
+    if (!animations) { later(ms, stopFailSound); return; }
+    clearBanners();
+    const src = pickImage();
+    const pic = src ? `<img class="fx-fail-img" src="${src}" alt="">` : '<div class="fx-fail-emoji">💀</div>';
+    const b = el('fx-banner zero', `${pic}<div class="fx-title">${escapeHtml(title)}</div><div class="fx-sub">${escapeHtml(sub)}</div>`, `--dur:${ms}ms`);
+    later(ms, () => { b.remove(); stopFailSound(); });
+    if (motion) later(100, shake);
+  };
+  if (sound) return playFailSound().then((ms) => { show(ms); return new Promise((res) => later(ms, res)); });
+  show(2600);
+  return new Promise((res) => later(2600, res));
 }
 
 /** The winning shot: dim + freeze, fireworks volley, zooming name, then hand over to the result dialog. */

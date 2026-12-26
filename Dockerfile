@@ -1,5 +1,5 @@
 # =============================================================================
-# Oche — Darts scorer PWA
+# OUT — Darts scorer PWA
 # Static SPA served by nginx. No build step: the /public folder is shipped as is.
 # HTTP  on 8080 (localhost: PWA/offline works because localhost is a secure context)
 # HTTPS on 8443 with a self-signed cert generated at first start (needed for the

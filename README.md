@@ -1,4 +1,4 @@
-# Oche — Darts Scorer (PWA)
+# OUT — Darts Scorer (PWA)
 
 An offline-first progressive web app for scoring darts. You can install it on Android, iOS and desktop.
 It is a static SPA (vanilla JS ES modules, no build step) served by nginx in Docker.
@@ -11,6 +11,7 @@ It is a static SPA (vanilla JS ES modules, no build step) served by nginx in Doc
 - **Undo** without limit: the game in progress survives a page reload. You also get a rematch button, JSON export/import, and the screen stays awake during a game.
 - **Languages**: French by default, plus English, Spanish and German. Switch with the `🌐 FR` pill in the top bar, in Settings, or from the in-game menu.
 - **Celebrations** for big shots (T20, 180, 100+ checkout, nine-darter, Cricket triples / White Horse…), with a separate, more dramatic winning-shot sequence and synthesised sounds. They can be turned off in Settings and follow the reduced-motion setting. Design: [docs/UX-SPEC.md](docs/UX-SPEC.md).
+- **Taunts**: a turn that scores nothing shows a “fail” image with a sound. A dart off the board triggers a wind gust with **OUT TU ES NULL**. You can turn them off in Settings. To use your own media, put `fail.mp3`, `fail1.mp3`, `fail2.mp3`… and `fail.png`, `fail1.png`… (.jpg/.webp/.gif also work) in `public/media/`. One sound and one image are picked at random each time. Without files, a synthesised sound and an emoji are used.
 - Big touch keypad. Desktop keyboard: `D`/`T` modifiers, `M` or `0` for a miss, `B` for the bull, `Backspace` to undo.
 
 ## Run

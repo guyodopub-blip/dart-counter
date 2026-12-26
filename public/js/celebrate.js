@@ -12,8 +12,11 @@
  *   2 = BIG    (~1.6 s) remarkable turn                  (100+, 140+, 6+ marks, leg won…)
  *   3 = HUGE   (~2.8 s) exceptional turn                 (180, 100+ checkout, 9-darter, White Horse…)
  *   4 = WIN    (~3.5 s + result dialog) the shot that ends the game — always the most dramatic
+ *   0 = TAUNT  negative feedback, only when nothing positive happened:
+ *        'zero' — a whole turn that scores nothing (X01: 0 points, Cricket: 0 marks, ATW: 0 hits; busts excluded)
+ *        'out'  — a single dart outside the board (the "Miss" key), unless the turn-level 'zero' applies
  */
-export const TIER = Object.freeze({ SHOT: 1, BIG: 2, HUGE: 3, WIN: 4 });
+export const TIER = Object.freeze({ TAUNT: 0, SHOT: 1, BIG: 2, HUGE: 3, WIN: 4 });
 
 const CRICKET_NUMBERS = [15, 16, 17, 18, 19, 20];
 
@@ -29,7 +32,30 @@ export function detect(before, after, dart, ev) {
     // The winning shot replaces everything else but remembers what it was (e.g. a 170 finish)
     return { kind: 'win', tier: TIER.WIN, name, detail: res };
   }
-  return res ? { ...res, name } : null;
+  if (res) return { ...res, name };
+  const taunt = tauntFor(after, dart, ev, before.current);
+  return taunt ? { ...taunt, name } : null;
+}
+
+// ---- Taunts (all modes) ------------------------------------------------------
+function tauntFor(after, dart, ev, p) {
+  if (ev.bust) return null; // a bust already has its own feedback
+  if (ev.turnEnded && turnGainedNothing(after, p)) return { kind: 'zero', tier: TIER.TAUNT };
+  if (dart.n === 0) return { kind: 'out', tier: TIER.TAUNT };
+  return null;
+}
+
+/** Did the turn that just ended score nothing at all? */
+function turnGainedNothing(after, p) {
+  if (after.type === 'x01') {
+    const last = after.log[after.log.length - 1];
+    return !!last && last.p === p && !last.bust && last.scored === 0;
+  }
+  const lt = after.lastTurn[p];
+  if (!lt) return false;
+  if (after.type === 'cricket') return (lt.marks || 0) === 0;
+  if (after.type === 'atw') return (lt.hits || 0) === 0;
+  return false;
 }
 
 // ---- X01 -------------------------------------------------------------------

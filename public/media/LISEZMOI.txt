@@ -1,0 +1,22 @@
+Médias personnalisés de l'animation « zéro point » (optionnels)
+================================================================
+Déposez ici VOS fichiers (dont vous détenez les droits), numérotés sans trou :
+
+  Sons   : fail.mp3, fail1.mp3, fail2.mp3, fail3.mp3 ...
+  Images : fail.png, fail1.png, fail2.png, fail3.png ...
+           (.jpg, .jpeg, .webp et .gif sont aussi acceptés)
+
+À chaque volée sans point (ou 3 fléchettes hors cible), l'app tire au hasard
+UN son et UNE image, indépendamment, en évitant de rejouer deux fois de suite
+le même fichier. Le son et l'image démarrent et s'arrêtent ensemble (4 s max).
+
+Numérotation : l'app cherche fail, fail1, fail2... et s'arrête après
+2 numéros manquants d'affilée (jusqu'à fail50). Commencer à fail1 est accepté,
+mais évitez les gros trous (ex. fail1 puis fail7).
+Il peut y avoir plus de sons que d'images, ou l'inverse.
+
+Sans aucun fichier : son synthétisé + emoji 💀.
+
+Après ajout :
+  - version web : docker compose up -d --build
+  - APK Android : npx cap sync android  puis  android\gradlew.bat assembleDebug

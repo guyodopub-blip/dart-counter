@@ -4,7 +4,7 @@
  * Persistence layer — everything is stored locally in the browser (localStorage).
  * No server, no account: data never leaves the device unless the user exports it.
  *
- * Keys:
+ * Keys (prefix kept as "oche." after the rename to OUT, so existing players/history are preserved):
  *   oche.players  : [{ id, name, color, createdAt }]
  *   oche.history  : [{ id, type, config, label, startedAt, finishedAt, players, winnerId, summary }]
  *   oche.current  : { state, undo: [json snapshots], startedAt } — game in progress (survives reloads)
@@ -83,13 +83,13 @@ export const setPrefs = (p) => write(K.prefs, { ...getPrefs(), ...p });
 
 // ---- Backup ------------------------------------------------------------------
 export function exportAll() {
-  return JSON.stringify({ app: 'oche', version: 1, exportedAt: new Date().toISOString(), players: getPlayers(), history: getHistory() }, null, 2);
+  return JSON.stringify({ app: 'out', version: 1, exportedAt: new Date().toISOString(), players: getPlayers(), history: getHistory() }, null, 2);
 }
 
 /** Merge an export file into the local data (players by id, games by id). */
 export function importAll(text) {
   const data = JSON.parse(text);
-  if (data.app !== 'oche' || !Array.isArray(data.players) || !Array.isArray(data.history)) throw new Error('err.badBackup');
+  if (!['out', 'oche'].includes(data.app) || !Array.isArray(data.players) || !Array.isArray(data.history)) throw new Error('err.badBackup');
   const players = getPlayers();
   const ids = new Set(players.map((p) => p.id));
   data.players.forEach((p) => { if (p && p.id && p.name && !ids.has(p.id)) players.push(p); });

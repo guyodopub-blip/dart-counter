@@ -90,3 +90,48 @@ assert.equal(t('home.start', { game: 'X01', n: 3 }), 'Lancer X01 · 3 joueurs');
 setLang('en'); assert.equal(t('fx.max180.sub', { name: 'Bob' }), 'One hundred and eighty, Bob!');
 
 console.log('All celebration + i18n tests passed');
+
+// ---- Taunts: OUT (dart off the board) and zero-point turn
+{
+  let s = X01.create(P, { start: 501, inRule: 'straight', outRule: 'double', legs: 1 });
+  assert.equal(kind(play(X01, s, d(0))), 'out');
+  assert.equal(kind(play(X01, s, d(0))), 'out');
+  const z = play(X01, s, d(0));
+  assert.equal(z.kind, 'zero'); assert.equal(z.tier, TIER.TAUNT); assert.equal(z.name, 'Alice');
+  // Bob: T20, T20, miss → the turn is a ton (120): positive beats OUT
+  play(X01, s, d(20, 3)); play(X01, s, d(20, 3));
+  assert.equal(kind(play(X01, s, d(0))), 'ton');
+  // Alice: 1, miss, miss → OUT then nothing special at turn end (she scored 1)
+  play(X01, s, d(1)); assert.equal(kind(play(X01, s, d(0))), 'out'); assert.equal(kind(play(X01, s, d(0))), 'out');
+  // Double-in: hits that do not count = zero points → 'zero' at the end of the turn
+  s = X01.create(P, { start: 301, inRule: 'double', outRule: 'double', legs: 1 });
+  play(X01, s, d(20, 3)); play(X01, s, d(19));
+  assert.equal(kind(play(X01, s, d(5))), 'zero');
+  // Bust is never a taunt
+  s = X01.create(P, { start: 30, inRule: 'straight', outRule: 'double', legs: 1 });
+  assert.equal(kind(play(X01, s, d(20, 2))), null);
+
+  let k = C.create(P, { mode: 'standard' });
+  assert.equal(kind(play(C, k, d(1))), null);          // in the board but no mark: not OUT
+  play(C, k, d(2));
+  assert.equal(kind(play(C, k, d(0))), 'zero');         // 0 marks in the turn
+  let a = A.create(P, { bull: true, multiAdvance: false });
+  assert.equal(kind(play(A, a, d(0))), 'out');
+  play(A, a, d(5));                                      // wrong number: no hit
+  assert.equal(kind(play(A, a, d(0))), 'zero');
+  console.log('Taunt tests passed');
+}
+
+// ---- Random fail media selection
+{
+  const { failName, pickIndex } = await import('../public/js/fx.js');
+  assert.equal(failName(0), 'fail'); assert.equal(failName(2), 'fail2');
+  assert.equal(pickIndex(0), -1); assert.equal(pickIndex(1, 0), 0);
+  const seen = new Set();
+  for (let k = 0; k < 400; k++) seen.add(pickIndex(4));                       // no previous: all 4 reachable
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  let last = -1;
+  for (let k = 0; k < 400; k++) { const i = pickIndex(3, last); assert.notEqual(i, last); assert.ok(i >= 0 && i < 3); last = i; }
+  assert.equal(pickIndex(2, 0, () => 0.99), 1); assert.equal(pickIndex(2, 1, () => 0), 0);
+  console.log('Random media tests passed');
+}

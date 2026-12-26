@@ -1,6 +1,6 @@
 {
-  "name": "Oche — Compteur de fléchettes",
-  "short_name": "Oche",
+  "name": "OUT — Compteur de fléchettes",
+  "short_name": "OUT",
   "description": "Compteur de fléchettes hors ligne : X01 (301/501, entrées et sorties double/master/bull), Cricket, Tour du monde, statistiques par joueur.",
   "lang": "fr",
   "id": "/",
