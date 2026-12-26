@@ -47,6 +47,18 @@ tools/make_icons.py                       regenerates the PNG icons (no dependen
 ```
 When you change a file in `public/`, bump `CACHE_VERSION` in `public/sw.js` so installed clients update.
 
+## Share it online (Vercel)
+Hosting `public/` on Vercel gives a public HTTPS link that works on every OS: iPhone (Safari → Share → *Add to Home Screen*), Android and desktop (**Install app** button).
+`vercel.json` serves `public/` as is: no install, no build, and `sw.js` is never cached. `.vercelignore` keeps the Android, Docker, tests and tools folders out of the upload.
+```powershell
+npx vercel login          # once, opens the browser
+npm run deploy            # production deploy -> https://<project>.vercel.app (the link to share)
+npm run deploy:preview    # optional test deploy (Vercel may protect preview URLs behind a login)
+```
+The first `deploy` asks a few questions: scope = your personal account, project name (for example `oche`), directory = `./`. Keep the detected settings.
+For each update: bump `CACHE_VERSION` in `public/sw.js`, then run `npm run deploy` again. Installed apps pick up the new version on their next launch.
+The app must stay at the root of its domain (absolute paths `/js/...`, `/sw.js`, `start_url: "/"`), which is the case on `*.vercel.app` or on a custom domain.
+
 ## Android APK (Capacitor)
 The web files in `public/` are bundled into a native app, so it works offline without any hosting.
 Requirements: Node 22, **JDK 21**, Android SDK (platform 35). The project uses Capacitor 7 because Capacitor 8 requires Node 24.

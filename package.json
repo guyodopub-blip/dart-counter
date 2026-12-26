@@ -8,6 +8,8 @@
   },
   "scripts": {
     "test": "node tests/engines.test.mjs && node tests/celebrate.test.mjs",
+    "deploy": "npx --yes vercel@latest deploy --prod",
+    "deploy:preview": "npx --yes vercel@latest deploy",
     "android:sync": "cap sync android",
     "android:assets": "python tools/make_android_assets.py"
   },

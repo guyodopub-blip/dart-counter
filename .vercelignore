@@ -1,0 +1,14 @@
+# Only the static web app (public/) and vercel.json are needed on Vercel
+node_modules
+android
+docker
+Dockerfile
+docker-compose.yml
+docs
+tests
+tools
+*.md
+*.jks
+*.keystore
+.env
+.env.*
