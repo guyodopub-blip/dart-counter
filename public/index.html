@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <!-- viewport-fit=cover lets the app use the full screen on notched phones -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f0e">
+  <meta name="description" content="Compteur de fléchettes hors ligne : X01, Cricket, Tour du monde, statistiques.">
+  <!-- iOS install support (Safari ignores most of manifest.json) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Oche">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/app.css">
+  <title>Oche — Compteur de fléchettes</title>
+</head>
+<body>
+  <!--
+    Single-page application:
+    - #view is re-rendered by js/app.js depending on the current route (hash based).
+    - The bottom nav is hidden while a game is in progress to maximise the keypad area.
+  -->
+  <header class="topbar">
+    <a href="#/" class="brand" aria-label="Oche">
+      <img src="/icons/icon.svg" alt="" width="28" height="28">
+      <span>Oche</span>
+    </a>
+    <div id="topbar-actions" class="topbar-actions"></div>
+  </header>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <!-- Labels are filled by js/i18n.js translateDom() (data-i18n); French text is the no-JS fallback -->
+  <nav class="tabbar" id="tabbar" aria-label="Navigation">
+    <a href="#/" data-tab="home"><span class="ico">🎯</span><span data-i18n="nav.play">Jouer</span></a>
+    <a href="#/players" data-tab="players"><span class="ico">👥</span><span data-i18n="nav.players">Joueurs</span></a>
+    <a href="#/stats" data-tab="stats"><span class="ico">📊</span><span data-i18n="nav.stats">Stats</span></a>
+    <a href="#/history" data-tab="history"><span class="ico">🕘</span><span data-i18n="nav.history">Historique</span></a>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="modal" class="modal"></dialog>
+
+  <noscript>Cette application nécessite JavaScript. / This app needs JavaScript.</noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

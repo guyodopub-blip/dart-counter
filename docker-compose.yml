@@ -1,0 +1,19 @@
+# Run with:  docker compose up -d --build
+# Then open  http://localhost:8080  (desktop)  or  https://<your-LAN-IP>:8443  (phone/tablet)
+services:
+  oche:
+    build: .
+    image: oche-darts:latest
+    container_name: oche-darts
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    environment:
+      # Add your machine's LAN IP / hostname so the HTTPS certificate matches it
+      CERT_HOSTS: "${CERT_HOSTS:-}"
+    volumes:
+      - oche-certs:/etc/nginx/certs
+
+volumes:
+  oche-certs:

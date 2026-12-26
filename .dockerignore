@@ -1,0 +1,6 @@
+.git
+README.md
+*.md
+tools/
+node_modules
+android
